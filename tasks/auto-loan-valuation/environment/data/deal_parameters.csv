@@ -1,0 +1,6 @@
+parameter,value
+as_of_year,2026
+normal_annual_mileage,12000.0
+mileage_value_sensitivity_per_mile,1.2e-05
+repo_cost_flat,1200.0
+repo_worth_it_buffer,150.0

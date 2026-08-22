@@ -311,3 +311,7 @@ digest = "sha256:7d8d20971c4db6fef99952aefbae0655b977c8ce55c3ac91ad656bd022c6954
 name = "terminal-bench/wdm-design"
 digest = "sha256:c83f63de3c3c604b8d6ee8a46ff2e47c0be1d3b9f409d00dc52013f23df31394"
 
+[[tasks]]
+name = "terminal-bench/auto-loan-valuation"
+digest = "sha256:4f99aff7498af52d7958c460feda57d88e714a9ee387f3f1d9033dfea3fa36b7"
+

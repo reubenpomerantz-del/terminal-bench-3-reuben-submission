@@ -1,0 +1,6 @@
+segment,year1_depreciation_rate,subsequent_year_depreciation_rate
+sedan,0.24,0.11
+suv,0.2,0.085
+truck,0.18,0.075
+van,0.22,0.1
+luxury_sedan,0.3,0.18

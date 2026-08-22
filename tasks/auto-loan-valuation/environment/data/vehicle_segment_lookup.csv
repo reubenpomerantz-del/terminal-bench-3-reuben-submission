@@ -1,0 +1,25 @@
+make,model,segment
+Toyota,Camry,sedan
+Honda,Accord,sedan
+Toyota,Corolla,sedan
+Honda,Civic,sedan
+Ford,Fusion,sedan
+Nissan,Altima,sedan
+Toyota,RAV4,suv
+Honda,CR-V,suv
+Jeep,Grand Cherokee,suv
+Toyota,Highlander,suv
+Chevrolet,Equinox,suv
+Ford,Escape,suv
+Ford,F-150,truck
+Chevrolet,Silverado 1500,truck
+Toyota,Tacoma,truck
+Ram,1500,truck
+Toyota,Tundra,truck
+Honda,Odyssey,van
+Chrysler,Pacifica,van
+Toyota,Sienna,van
+BMW,3 Series,luxury_sedan
+Mercedes-Benz,C-Class,luxury_sedan
+Audi,A4,luxury_sedan
+BMW,5 Series,luxury_sedan
