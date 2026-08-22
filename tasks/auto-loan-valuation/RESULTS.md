@@ -127,8 +127,20 @@ Command (per CONTRIBUTING.md "Running Checks Locally"):
 harbor check tasks/auto-loan-valuation -r rubrics/task-implementation.toml
 ```
 
-> STATUS: TODO — requires `ANTHROPIC_API_KEY` (or `OPENAI_API_KEY`) exported.
-> Record the rubric output here once run.
+Can also be driven by the `claude-code` evaluator agent with an OAuth token:
+
+```bash
+harbor check tasks/auto-loan-valuation -r rubrics/task-implementation.toml \
+  --ae CLAUDE_FORCE_OAUTH=1 --ae CLAUDE_CODE_OAUTH_TOKEN=<token>
+```
+
+> STATUS: BLOCKED (rate limit). Attempted 2026-08-22 ~12:16 with a valid
+> OAuth token. The evaluator agent authenticated but the request returned
+> `api_error_status: 429` — "You've hit your session limit · resets 5pm (UTC)".
+> This is the same Claude subscription session cap blocking the standard
+> trials, not a task or config problem. Re-run after the window resets (or with
+> an `ANTHROPIC_API_KEY` / `OPENAI_API_KEY` on a non-throttled account) and
+> record the rubric output here.
 
 ---
 
