@@ -290,11 +290,14 @@ error … status 400 … "The 'gpt-5.6-sol' model is not supported when using Co
 turn.failed
 ```
 
-`~/.codex/auth.json` has an empty `OPENAI_API_KEY` and ChatGPT OAuth tokens
-(`auth_mode` = ChatGPT). `gpt-5.6-sol` is not served to ChatGPT-account auth,
-so codex fails at the model layer before reading any task input. This is **not**
-fixable by simplifying the prompt or by a consumer ChatGPT/Codex subscription;
-it needs an `OPENAI_API_KEY`/org credential with `gpt-5.6-sol` access.
+`~/.codex/auth.json` shows `auth_mode = chatgpt`, empty `OPENAI_API_KEY`, and a
+decoded `chatgpt_plan_type = free`. `gpt-5.6-sol` is not served to a **free**
+ChatGPT account, so codex fails at the model layer before reading any task
+input. This is **not** fixable by simplifying the prompt. The assignment's
+sample uses `codex login` + `CODEX_FORCE_AUTH_JSON=1`, i.e. it expects a **paid
+Codex/ChatGPT subscription** (Plus/Pro/Team) that includes `gpt-5.6-sol`. The
+fix is to `codex login` with a paid subscription (or supply an `OPENAI_API_KEY`
+with `gpt-5.6-sol` access), then re-run.
 
 ### claude — consumer OAuth subscription rate limit
 
@@ -308,8 +311,13 @@ task change.
 
 ### What unblocks this
 
-Per the assignment ("You do not need to pay API price for this"), the intended
-path is the maintainer-provided credentials/auth for both agents. The single
-question that unblocks both: how to authenticate codex to reach `gpt-5.6-sol`
-(API key/org vs. provided `auth.json`), and whether to use a provided Anthropic
-API key for the opus-5 trials to avoid the consumer rate limit.
+The assignment says to use your own `codex login` and `claude setup-token`
+subscriptions ("you do not need to pay API price for this"). Concretely:
+
+- **codex:** the current login is a **free** ChatGPT account, which cannot
+  serve `gpt-5.6-sol`. Re-run `codex login` under a **paid** Codex/ChatGPT
+  subscription (or set `OPENAI_API_KEY` with `gpt-5.6-sol` access), then re-run
+  the codex trials.
+- **claude:** the config is already correct; run the 3 trials serially, spaced
+  so the opus-5 subscription's rate window does not trip `ApiRateLimitError`.
+  A higher subscription tier or a fresh `claude setup-token` reduces throttling.
