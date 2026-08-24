@@ -1,3 +1,31 @@
+## DECISION (2026-08-23): Stopping here
+
+After digging into the access options, I've decided not to continue with the
+codex / `gpt-5.6-sol` trials. The short version:
+
+- The free ChatGPT tier can't serve `gpt-5.6-sol` (confirmed, that's the
+  original blocker).
+- The $20 ChatGPT Plus tier is supposed to include Sol in Codex CLI, but there's
+  a documented open bug where the ChatGPT OAuth sign-in path rejects
+  `gpt-5.6-sol` specifically (Terra and Luna work). Upgrading to Plus would
+  likely hit the same error, so it's a paid gamble on a maybe.
+- The only reliably-working path is an OpenAI API key, billed per token.
+
+It's too expensive for a maybe, so I'm calling it here.
+
+Xiangkai's follow-up: I can submit the task, but if the `gpt-5.6-sol` xhigh
+trial fails when he runs it, that trial will not be counted as valid. Decision:
+submit anyway without paying for the API key. The risk is that the sol trial is
+marked invalid on his end; I'm accepting that rather than taking on the API
+cost.
+
+Thank you for the time and the opportunity. I really enjoyed digging into this
+task. The claude trial that was running has been stopped, and nothing is left
+running in the background. Everything below is preserved as the full technical
+record in case anyone wants to pick it up later with an API key.
+
+---
+
 # OPEN ISSUE: codex / gpt-5.6-sol access (tackle in a separate chat)
 
 Status: **BLOCKED** — this is the remaining blocker for the codex `/run` and
