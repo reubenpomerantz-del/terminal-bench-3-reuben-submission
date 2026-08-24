@@ -164,28 +164,37 @@ harbor run -p tasks/auto-loan-valuation \
   --ae CLAUDE_CODE_OAUTH_TOKEN=$CLAUDE_CODE_OAUTH_TOKEN \
   --ae CLAUDE_CODE_MAX_OUTPUT_TOKENS=128000 \
   --ak reasoning_effort=max \
-  --n-concurrent-trials 1 --n-attempts 3
+  -n 1 -k 3
 ```
 
-Results so far (across `run-claude-code-opus5`, `-retry`, `-retry2`):
+(harbor 0.21.0 flags: `-n/--n-concurrent` for serial=1, `-k/--n-attempts` for
+trial count.)
+
+Results (across `run-claude-code-opus5`, `-retry`, `-retry2`, `-retry4`):
 
 | Trial | Reward | Outcome | Counts as model failure? |
 |---|---|---|---|
 | 1 (VFtyPqg) | 0.0 | `ApiRateLimitError` | No — infra |
 | 1 (qzqtJ4K) | 0.0 | `ApiRateLimitError` | No — infra |
-| 1 (DEdePHf) | 0.0 | completed, verifier failed | **Yes — genuine failure** |
+| 1 (DEdePHf) | 0.0 | completed, verifier failed | **Yes — genuine failure #1** |
 | retry (aZdtEuZ) | 0.0 | `ApiRateLimitError` | No — infra |
 | retry (XfggVaG) | 0.0 | `ApiRateLimitError` | No — infra |
 | retry2 (X9qUg5Y) | 0.0 | `ApiRateLimitError` | No — infra |
 | retry2 (CmWzHQE) | 0.0 | `ApiRateLimitError` | No — infra |
+| retry3 (Nbv6VjM) | — | interrupted (Docker daemon stopped mid-run) | No — infra |
+| retry4 (pn6KwXt) | 0.0 | completed, verifier failed | **Yes — genuine failure #2** |
 
-Status: **1 of 3 required clean failures obtained.** The remaining trials
-errored on the Anthropic consumer-subscription rate limit (see failure
-analysis). Config is correct and matches CI defaults; blocker is quota, not
-the task. Re-run needed to bank 2 more clean, error-free failures.
+Status: **2 of 3 required clean failures obtained.** The rate-limited trials
+errored on the Anthropic consumer-subscription session cap; retry3 was lost
+when Docker Desktop stopped mid-run (not a task issue). Config is correct and
+matches CI defaults throughout.
 
-The one clean trial (DEdePHf) ran ~74 min and scored 0.0 — a genuine model
-failure on this task. Job cost for the first run: ~$12.89, 12.3M input tokens.
+Clean genuine failures:
+- DEdePHf: ~74 min, scored 0.0. First run cost ~$12.89, 12.3M input tokens.
+- pn6KwXt (2026-08-23): completed with `n_errored_trials: 0`, reward 0.0.
+  7.9M input tokens, metered ~$8.33.
+
+One more clean, error-free claude trial is needed to reach 3/3.
 
 ### 5b. codex / openai/gpt-5.6-sol (reasoning_effort=xhigh)
 
