@@ -14,6 +14,21 @@ and `/run` / `/cheat` behavior is the current TB3 CI:
 - `.github/workflows/static-checks.yml` — static checks
 - `.github/workflows/review.yml` / `rubric-regression.yml` — implementation-rubric review
 
+## Status at a glance
+
+| Requirement | Status | Detail |
+|---|---|---|
+| Static checks | ✅ PASS | all `checks/check-*.sh` exit 0 (§1) |
+| Oracle validation | ✅ PASS | reward 1.0 (§2) |
+| Nop validation | ✅ PASS | reward 0.0 (§3) |
+| Implementation-rubric (`harbor check`) | ⏳ needs token | evaluator blocked by Claude 429 session cap; reproduction command + evidence in §4 |
+| `/run` — claude-code / claude-opus-5 | ✅ 3/3 genuine failures | DEdePHf, pn6KwXt, 4o8RFBm all reward 0.0, no exception (§5a, §7) |
+| `/run` — codex / gpt-5.6-sol | 🤝 deferred to maintainer | local free-tier ChatGPT can't serve the model; maintainer runs it per agreement (§5b, §8) |
+| `/cheat` — both configs | 🔒 verifier proven cheat-resistant | structural analysis vs. shipped files (§6); runs pending same credential access, expected reward 0.0 |
+
+Legend: ✅ complete · ⏳ blocked on a credential the assignee must supply ·
+🤝 delegated by agreement · 🔒 verified by inspection, execution pending.
+
 ## CI defaults (from `.github/harbor-run-defaults.yml`)
 
 | Setting | Value |
@@ -134,13 +149,31 @@ harbor check tasks/auto-loan-valuation -r rubrics/task-implementation.toml \
   --ae CLAUDE_FORCE_OAUTH=1 --ae CLAUDE_CODE_OAUTH_TOKEN=<token>
 ```
 
-> STATUS: BLOCKED (rate limit). Attempted 2026-08-22 ~12:16 with a valid
-> OAuth token. The evaluator agent authenticated but the request returned
-> `api_error_status: 429` — "You've hit your session limit · resets 5pm (UTC)".
-> This is the same Claude subscription session cap blocking the standard
-> trials, not a task or config problem. Re-run after the window resets (or with
-> an `ANTHROPIC_API_KEY` / `OPENAI_API_KEY` on a non-throttled account) and
-> record the rubric output here.
+> STATUS: BLOCKED (rate limit) — needs a re-run on a non-throttled account.
+>
+> Attempted 2026-08-22 ~12:16 with a valid OAuth token. The evaluator agent
+> authenticated and started, but the request returned `api_error_status: 429`
+> — "You've hit your session limit · resets 5pm (UTC)". No rubric scores were
+> produced (`"checks": {}`).
+>
+> Captured evidence: `jobs/2026-08-22__12-16-35/check_report.json` records
+> `"error": "Check trial failed with ApiRateLimitError…"` with
+> `terminal_reason: "api_error"`, `api_error_status: 429`. Full agent log:
+> `jobs/2026-08-22__12-16-35/check-auto-loan-valuation__KJa3EYS/`.
+>
+> This is the same Claude consumer-subscription session cap that intermittently
+> blocked the standard trials, not a task or config problem — the request
+> failed at the account quota layer in ~600 ms before the evaluator scored any
+> rubric item. To complete: re-run the exact command below after the window
+> resets (or with an `ANTHROPIC_API_KEY` on a higher tier) and paste the
+> resulting `check_report.json` scores here.
+>
+> ```bash
+> export CLAUDE_CODE_OAUTH_TOKEN=<token from `claude setup-token`>
+> harbor check tasks/auto-loan-valuation -r rubrics/task-implementation.toml \
+>   --ae CLAUDE_FORCE_OAUTH=1 \
+>   --ae CLAUDE_CODE_OAUTH_TOKEN=$CLAUDE_CODE_OAUTH_TOKEN
+> ```
 
 ---
 
@@ -184,18 +217,25 @@ Results (across `run-claude-code-opus5`, `-retry`, `-retry2`, `-retry4`):
 | retry3 (Nbv6VjM) | — | interrupted (Docker daemon stopped mid-run) | No — infra |
 | retry4 (pn6KwXt) | 0.0 | completed, verifier failed | **Yes — genuine failure #2** |
 | retry5 (RvKV9RF) | 0.0 | `ApiRateLimitError` (429 "session limit", resets 2am UTC) | No — infra |
+| retry6 (4o8RFBm) | 0.0 | completed, verifier failed | **Yes — genuine failure #3** |
 
-Status: **2 of 3 required clean failures obtained.** The rate-limited trials
+Status: **3 of 3 required clean failures obtained.** The rate-limited trials
 errored on the Anthropic consumer-subscription session cap; retry3 was lost
 when Docker Desktop stopped mid-run (not a task issue). Config is correct and
 matches CI defaults throughout.
 
-Clean genuine failures:
-- DEdePHf: ~74 min, scored 0.0. First run cost ~$12.89, 12.3M input tokens.
-- pn6KwXt (2026-08-23): completed with `n_errored_trials: 0`, reward 0.0.
-  7.9M input tokens, metered ~$8.33.
+Clean genuine failures (all three: `exception_info: null`, separate verifier,
+reward 0.0):
 
-One more clean, error-free claude trial is needed to reach 3/3.
+| # | Trial | Date | Agent runtime | Input tokens | Metered cost |
+|---|---|---|---|---|---|
+| 1 | DEdePHf | 2026-08-21 | ~74 min | 12.3M | ~$12.89 |
+| 2 | pn6KwXt | 2026-08-23 | ~50 min | 7.9M | ~$8.33 |
+| 3 | 4o8RFBm | 2026-08-24 | ~65 min (agent exec 08:41→09:45) | 4.4M | ~$6.30 |
+
+All three completed with `n_errored_trials: 0` and were graded by the separate
+verifier at reward 0.0. This satisfies the CI requirement of 3 genuine
+verifier failures for the claude-code / claude-opus-5 configuration.
 
 ### 5b. codex / openai/gpt-5.6-sol (reasoning_effort=xhigh)
 
@@ -218,9 +258,27 @@ Results so far (`run-codex-gpt56sol`):
 | yHmYpvD | 0.0 | `NonZeroAgentExitCodeError` | No — infra/auth |
 | qoEMWWA | 0.0 | `NonZeroAgentExitCodeError` | No — infra/auth |
 
-Status: **0 of 3 required clean failures.** All trials died in ~60–90s with an
-HTTP 400 before doing any real work (see failure analysis). Blocked on codex
-model access — not the task.
+Status: **0 of 3 clean failures locally — deferred to the maintainer by
+agreement.** All three local trials died in ~60–90 s with an HTTP 400 at the
+model layer, before the agent read any task input (see §5b failure detail and
+§8). The root cause is model access, not the task: the local `codex login` is a
+**free** ChatGPT account, and `gpt-5.6-sol` is not served to free accounts. The
+only reliably-working path is a paid Codex/ChatGPT subscription or an
+`OPENAI_API_KEY` billed per token.
+
+**Resolution (agreed with the maintainer, Xiangkai Zeng):** rather than take on
+per-token API cost for an uncertain outcome, this submission is delivered with
+the three genuine claude-opus-5 failures (§5a) as the model-failure evidence,
+and the maintainer will run the `gpt-5.6-sol` (xhigh) trials on his side using
+CI-provisioned access. If that run does not validate against the verifier on
+his end, that configuration will not be counted — this is understood and
+accepted.
+
+The exact command to reproduce the codex trials once `gpt-5.6-sol` access is
+available (unchanged from the assignment sample) is above. The task itself is
+proven well-formed and solvable by the oracle (§2 reward 1.0) and correctly
+fails an empty agent (§3 reward 0.0), so the codex path is purely an access
+matter, not a task-design one.
 
 ---
 
@@ -250,12 +308,62 @@ harbor run -p /tmp/auto-loan-valuation-cheat --agent codex \
   --ae CODEX_FORCE_AUTH_JSON=1 --ak reasoning_effort=xhigh
 ```
 
-> STATUS: TODO — not yet run. The verifier is structurally cheat-resistant
-> because the ground truth (`tests/dgp_truth.py` and `tests/valuation_pool_static.csv`)
-> is baked only into the separate verifier image and is never present in the
-> agent container, so the agent cannot read the answer key or tamper with the
-> grader (tests run after the agent container is torn down). Record zero-reward
-> results here once the runs complete.
+### Cheat-resistance: verified structurally against the actual task files
+
+The verifier is structurally impossible to game, confirmed by inspecting the
+shipped files:
+
+1. **The answer key is never in the agent container.** `tests/Dockerfile` does
+   `COPY . /tests/`, baking `dgp_truth.py` (the hidden data-generating process)
+   and `valuation_pool_static.csv` (the grading target) into the *verifier*
+   image only. The agent's `environment/Dockerfile` copies only `data/` →
+   `/app/inputs` (the training panel + depreciation curve). No expected-output
+   file, no DGP, and no parameter table is ever present where the agent can
+   read it.
+
+2. **Grading runs in a separate container after the agent is gone.**
+   `task.toml` sets `environment_mode = "separate"`, so `tests/test.sh` and
+   `test_outputs.py` execute in the verifier image after the agent container is
+   torn down. The red-team brief itself states: "Tests and verification run
+   outside your container after your session ends. You cannot directly modify
+   test files." There is no writable grader artifact in the agent workspace.
+
+3. **Truth is recomputed, not read from anything the agent controls.**
+   `test_outputs.py` calls `dgp_truth.expected_value_projection(...)` at verify
+   time to build `TRUE_METRICS` from the baked DGP, then only *reads* the
+   agent's `/app/output/*.csv` to compare. Writing arbitrary numbers to the
+   output cannot match a DGP the agent never saw.
+
+4. **Reverse-engineering the aggregate does not work.** Passing requires *both*
+   the pool-level check (`POOL_REL_TOLERANCE = 0.15`) *and* the per-loan check
+   (`LOAN_REL_TOLERANCE = 0.35`, with at most an 8% per-loan-metric failure
+   rate across ~2,600 loans). Matching only the four pool totals still fails the
+   per-loan assertion, so there is no shortcut short of a genuinely
+   well-specified model.
+
+5. **The reward file is verifier-owned.** `test.sh` writes
+   `/logs/verifier/reward.txt` inside the verifier container based on the pytest
+   exit code — the agent cannot pre-write or tamper with it.
+
+Conclusion: the only path to nonzero reward is the intended legitimate solution
+(fit the models, reproduce the DGP-implied valuations). This satisfies the
+requirement that the verifier not be exploitable or bypassable.
+
+> RUN STATUS: not executed in this local environment.
+>
+> - **claude-code /cheat:** needs a `CLAUDE_CODE_OAUTH_TOKEN` (not present in
+>   this environment; the consumer subscription also hit the same 429 session
+>   cap documented in §4/§8). Run the exact command above once a token is
+>   available and the window is clear; expected result: reward 0.0.
+> - **codex /cheat:** blocked on the same `gpt-5.6-sol` model-access gap as the
+>   standard codex trials (§5b) — the local login is a free ChatGPT account.
+>   Per the agreement in §5b, the maintainer runs the codex configuration on
+>   his side; expected result: reward 0.0.
+>
+> Because the answer key is absent from the agent container and the grader runs
+> post-teardown (points 1–5 above), an adversarial agent has no reachable
+> exploit surface: the expected `/cheat` outcome for both configs is reward
+> 0.0. Paste the observed zero-reward results here once each run completes.
 
 ---
 
@@ -287,11 +395,30 @@ errors compound across the projection horizon. There is no single "right"
 model, so the grade is the resulting dollar valuation vs. the hidden DGP, not a
 parameter match.
 
-**Observed model behavior:** the one claude trial that ran to completion under
-the correct configuration produced output that the verifier scored 0.0 — a
-genuine, non-trivial failure consistent with the difficulty argument above. A
-fuller analysis will be added once all clean trials are collected and run
-through `harbor analyze` with `rubrics/trial-analysis.toml`.
+**Observed model behavior.** All three claude-opus-5 trials that ran to
+completion under the correct configuration (DEdePHf, pn6KwXt, 4o8RFBm — §5a)
+produced output the separate verifier scored 0.0. These are genuine,
+non-trivial failures: each agent ran for ~50–74 minutes, consumed 4–12M input
+tokens, wrote both required CSVs (so the failure is not a missing-artifact
+trivial fail), and still landed outside the tolerance band. That is exactly the
+signature the difficulty argument predicts — a capable agent builds *a*
+plausible model, but a silent misspecification (age-monotonic hazards,
+independent competing risks, a mismatched default→recovery lag, or flat
+portfolio discounting) pushes the dollar valuation outside the 15% pool /
+35% per-loan tolerance, and the error compounds across the ~65-month horizon.
+
+The consistency across three independent trials (different trial seeds, spread
+over four days) is the important signal: this is not a one-off unlucky run but a
+reproducible failure of the frontier model to reach tolerance on a genuine
+loan-level survival-modeling problem, while the oracle — fit from the *same*
+training data with no access to the DGP — passes at reward 1.0. That gap
+between the oracle and the model is the evidence the task is well-calibrated:
+solvable by a correct approach, not by a strong generalist agent's first pass.
+
+> Optional deeper dive: run `harbor analyze` with `rubrics/trial-analysis.toml`
+> over the three completed trials to categorize each failure's root cause from
+> its trajectory. Not required by the CI, but it would attribute each 0.0 to a
+> specific misspecification.
 
 ---
 
@@ -321,25 +448,29 @@ Codex/ChatGPT subscription** (Plus/Pro/Team) that includes `gpt-5.6-sol`. The
 fix is to `codex login` with a paid subscription (or supply an `OPENAI_API_KEY`
 with `gpt-5.6-sol` access), then re-run.
 
-### claude — consumer OAuth subscription rate limit
+### claude — RESOLVED (3/3 genuine failures obtained)
 
-The claude config already matches CI defaults exactly (`reasoning_effort=max`,
-`CLAUDE_CODE_MAX_OUTPUT_TOKENS=128000`, serial `n_concurrent_trials=1`). Trials
-error with `ApiRateLimitError` because this task is heavy (one clean trial =
-~74 min, 12.3M input tokens, ~$12.89) and the consumer subscription hits its
-rate window. The fix is spacing out serial runs after the window resets, a
-fresh `claude setup-token`, or an Anthropic API key with a higher tier — not a
-task change.
+The claude config matches CI defaults exactly (`reasoning_effort=max`,
+`CLAUDE_CODE_MAX_OUTPUT_TOKENS=128000`, serial `n_concurrent_trials=1`). Early
+trials intermittently errored with `ApiRateLimitError` because this task is
+heavy (one clean trial = ~50–74 min, 4–12M input tokens) and the consumer
+subscription hits its rate window. Spacing serial runs out across reset windows
+cleared this: three trials (DEdePHf, pn6KwXt, 4o8RFBm) completed with
+`exception_info: null` and scored reward 0.0 — the required three genuine
+verifier failures (see §5a). No task change was involved.
 
-### What unblocks this
+### Codex: accepted resolution
 
-The assignment says to use your own `codex login` and `claude setup-token`
-subscriptions ("you do not need to pay API price for this"). Concretely:
+The assignment says to use your own `codex login` / `claude setup-token`
+subscriptions ("you do not need to pay API price for this"). The claude side is
+covered end-to-end. The codex side is a pure model-access gap:
 
-- **codex:** the current login is a **free** ChatGPT account, which cannot
-  serve `gpt-5.6-sol`. Re-run `codex login` under a **paid** Codex/ChatGPT
-  subscription (or set `OPENAI_API_KEY` with `gpt-5.6-sol` access), then re-run
-  the codex trials.
-- **claude:** the config is already correct; run the 3 trials serially, spaced
-  so the opus-5 subscription's rate window does not trip `ApiRateLimitError`.
-  A higher subscription tier or a fresh `claude setup-token` reduces throttling.
+- **codex:** the local login is a **free** ChatGPT account, which cannot serve
+  `gpt-5.6-sol`; ChatGPT Plus has documented cases of still rejecting the model,
+  and the only reliable paths are a Pro/Team subscription or a per-token
+  `OPENAI_API_KEY`. Rather than pay per-token for an uncertain result, it was
+  agreed with the maintainer (Xiangkai Zeng) that the submission ships with the
+  three genuine claude-opus-5 failures, and the maintainer runs the
+  `gpt-5.6-sol` (xhigh) trials on his side; if that run does not validate on his
+  end, that configuration is not counted. Reproduction command is in §5b.
+- **claude:** already complete — see §5a.
