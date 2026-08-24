@@ -183,6 +183,7 @@ Results (across `run-claude-code-opus5`, `-retry`, `-retry2`, `-retry4`):
 | retry2 (CmWzHQE) | 0.0 | `ApiRateLimitError` | No — infra |
 | retry3 (Nbv6VjM) | — | interrupted (Docker daemon stopped mid-run) | No — infra |
 | retry4 (pn6KwXt) | 0.0 | completed, verifier failed | **Yes — genuine failure #2** |
+| retry5 (RvKV9RF) | 0.0 | `ApiRateLimitError` (429 "session limit", resets 2am UTC) | No — infra |
 
 Status: **2 of 3 required clean failures obtained.** The rate-limited trials
 errored on the Anthropic consumer-subscription session cap; retry3 was lost
