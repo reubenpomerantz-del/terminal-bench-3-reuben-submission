@@ -21,7 +21,7 @@ and `/run` / `/cheat` behavior is the current TB3 CI:
 | Static checks | ✅ PASS | all `checks/check-*.sh` exit 0 (§1) |
 | Oracle validation | ✅ PASS | reward 1.0 (§2) |
 | Nop validation | ✅ PASS | reward 0.0 (§3) |
-| Implementation-rubric (`harbor check`) | ✅ Mean 1.000 (2 runs, both faults fixed) | 31 pass / 3 N/A / 1 fail each run; the flagged fail differed by run (difficulty_explanation, then instruction_concision) and both are fixed (§4) |
+| Implementation-rubric (`harbor check`) | ✅ Mean 1.000, 0 fail (clean) | run 3 (20:03): 32 pass / 3 N/A / 0 fail with both earlier faults fixed (§4) |
 | `/run` — claude-code / claude-opus-5 | ✅ 3/3 genuine failures | DEdePHf, pn6KwXt, 4o8RFBm all reward 0.0, no exception (§5a, §7) |
 | `/run` — codex / gpt-5.6-sol | 🤝 deferred to maintainer | local free-tier ChatGPT can't serve the model; maintainer runs it per agreement (§5b, §8) |
 | `/cheat` — claude-code / claude-opus-5 | ✅ reward 0.0 | ran clean (11m, 0 exceptions), verifier scored 0.0 (§6) |
@@ -169,14 +169,22 @@ The implementation rubric is scored by an LLM evaluator, so individual
 criteria can flip between otherwise-identical runs. Two runs were done; each
 surfaced one fixable fail, and both fixes are committed:
 
-| Run | Report | Mean | Fail flagged | Fix |
-|---|---|---|---|---|
-| 1 (19:27) | `jobs/2026-08-24__19-27-00/check_report.json` | 1.000 | Difficulty Explanation Quality | task.toml `difficulty_explanation` |
-| 2 (19:51) | `jobs/2026-08-24__19-51-13/check_report.json` | 1.000 | Instruction Concision | instruction.md |
+| Run | Report | Mean | Result |
+|---|---|---|---|
+| 1 (19:27) | `jobs/2026-08-24__19-27-00/check_report.json` | 1.000 | 31 pass / 3 N/A / 1 fail (Difficulty Explanation Quality) → fixed in task.toml |
+| 2 (19:51) | `jobs/2026-08-24__19-51-13/check_report.json` | 1.000 | 31 pass / 3 N/A / 1 fail (Instruction Concision) → fixed in instruction.md |
+| 3 (20:03) | `jobs/2026-08-24__20-03-17/check_report.json` | 1.000 | **32 pass / 3 N/A / 0 fail** — clean, both fixes in place |
 
-Both runs scored **Mean 1.000** with 31 pass / 3 not_applicable / 1 fail; the
-one fail differed by run. The three N/A criteria (correctly N/A for this task):
-Artifact Efficiency, Verifier Execution Isolation, Do Not Modify Enforced.
+Final run (3) with both fixes applied: **Mean 1.000, 32 pass, 3
+not_applicable, 0 fail** — a clean pass with nothing flagged. Cost $0.71. The
+three N/A criteria (correctly N/A for this task): Artifact Efficiency, Verifier
+Execution Isolation, Do Not Modify Enforced.
+
+> Note: run 3 completed and wrote its scores, but harbor's terminal table
+> renderer then raised a cosmetic `MarkupError` while printing (it tried to
+> parse an explanation string containing `[/app/output/...]` as Rich markup).
+> This is a display-only bug in harbor after scoring; the on-disk
+> `check_report.json` is complete and shows 0 fails.
 
 Fix 1 — Difficulty Explanation Quality (run 1). The reviewer flagged that
 `metadata.difficulty_explanation` was missing two required sentences: (1) that
@@ -194,11 +202,9 @@ the age-monotonicity hint was removed (the competing-risks statement, a
 structural property of the process rather than a model prescription, was kept).
 Confirmed passing in run 1.
 
-Net: every criterion has passed in at least one run, and the specific fault
-each run raised is fixed. All static checks still pass after both edits
-(`checks/check-*.sh` → 0 failures, including `check-instruction-suffix` and
-`check-task-fields`). A further confirming re-run with both fixes in place is
-optional; both individual faults are resolved.
+Net: run 3 is a clean 32 pass / 3 N/A / 0 fail with both fixes in place. All
+static checks also pass after the edits (`checks/check-*.sh` → 0 failures,
+including `check-instruction-suffix` and `check-task-fields`).
 
 > Earlier attempt (2026-08-22 ~12:16) hit the Claude 429 session cap and
 > produced no scores (`jobs/2026-08-22__12-16-35/check_report.json`,
